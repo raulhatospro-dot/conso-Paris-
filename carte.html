@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Carte · Conso Paris</title>
+<title>Carte · Conso Paris & Île-de-France</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -119,6 +119,65 @@
   .vide{color:var(--encre-2);font-size:13.5px;line-height:1.6}
 
   .leaflet-interactive.bat{cursor:pointer}
+
+  /* ---------- comparateur ---------- */
+  .btnComp{
+    display:block;width:100%;border:1px solid var(--encre);background:#fff;color:var(--encre);
+    font-size:13.5px;font-weight:700;padding:11px;border-radius:10px;cursor:pointer;margin-bottom:12px;
+  }
+  .btnComp:hover{background:var(--fond)}
+  .btnComp.actif{background:var(--encre);color:#fff}
+
+  #barreComp{
+    position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:1000;
+    background:var(--encre);color:#fff;border-radius:999px;padding:8px 8px 8px 18px;
+    box-shadow:0 6px 22px rgba(34,48,60,.3);display:none;align-items:center;gap:10px;
+    max-width:calc(100vw - 28px);font-size:13px;
+  }
+  #barreComp.visible{display:flex}
+  #barreComp .puce{
+    display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);
+    border-radius:999px;padding:4px 6px 4px 12px;font-weight:600;white-space:nowrap;
+    max-width:170px;overflow:hidden;
+  }
+  #barreComp .puce span{overflow:hidden;text-overflow:ellipsis}
+  #barreComp .puce button{
+    border:0;background:rgba(255,255,255,.22);color:#fff;width:20px;height:20px;border-radius:50%;
+    cursor:pointer;font-size:11px;line-height:1;flex:0 0 20px;
+  }
+  #btnOuvrirComp{
+    border:0;background:var(--laiton);color:#fff;font-weight:800;font-size:13px;
+    padding:9px 18px;border-radius:999px;cursor:pointer;white-space:nowrap;
+  }
+  #btnOuvrirComp:disabled{opacity:.5;cursor:default}
+
+  #voileComp{
+    position:absolute;inset:0;z-index:1200;background:rgba(34,48,60,.45);
+    display:none;align-items:center;justify-content:center;padding:16px;
+  }
+  #voileComp.visible{display:flex}
+  #comp{
+    background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:90vh;overflow-y:auto;
+    padding:22px;box-shadow:0 20px 60px rgba(34,48,60,.35);
+  }
+  #comp .tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  #comp h2{font-size:18px;font-weight:800}
+  #comp .grilleComp{display:grid;gap:12px}
+  #comp .colComp{border:1px solid var(--ligne);border-radius:12px;padding:16px;position:relative}
+  #comp .colComp.gagnant{border-color:var(--vert);box-shadow:0 0 0 2px rgba(76,138,92,.25)}
+  #comp .ruban{
+    position:absolute;top:-10px;left:14px;background:var(--vert);color:#fff;font-size:10.5px;
+    font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;
+  }
+  #comp .adr{font-size:14px;font-weight:800;line-height:1.3;margin-bottom:3px;padding-right:4px}
+  #comp .srcComp{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-bottom:12px}
+  #comp .srcComp.reel{color:#2E6B3E} #comp .srcComp.estime{color:#8A6217}
+  #comp .clComp{width:44px;height:44px;border-radius:9px;color:#fff;font-size:22px;font-weight:900;
+    display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+  #comp .ligneStat{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:7px 0;border-top:1px solid #F0F2F4}
+  #comp .ligneStat .l{color:var(--encre-2)}
+  #comp .ligneStat .v{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+  #comp .noteComp{font-size:11.5px;color:var(--encre-2);line-height:1.55;margin-top:14px}
 </style>
 </head>
 <body>
@@ -128,7 +187,7 @@
   <div id="barre">
     <a id="accueil" href="index.html">← <span>Accueil</span></a>
     <div id="recherche">
-      <input id="champ" type="text" placeholder="Chercher une rue de Paris (ex : rue des Martyrs)" autocomplete="off" aria-label="Chercher une rue">
+      <input id="champ" type="text" placeholder="Chercher une rue ou une ville (ex : Alfortville)" autocomplete="off" aria-label="Chercher une rue ou une ville">
       <div id="resultats"></div>
     </div>
   </div>
@@ -142,6 +201,24 @@
   <div id="etat">
     <span class="pt"></span><span id="etatTxt">Zoomez sur un quartier pour afficher les immeubles</span>
     <button id="reessayer">Réessayer</button>
+  </div>
+
+  <div id="barreComp" aria-label="Immeubles à comparer">
+    <span id="pucesComp" style="display:flex;gap:8px;overflow:hidden"></span>
+    <button id="btnOuvrirComp">Comparer</button>
+  </div>
+
+  <div id="voileComp" role="dialog" aria-label="Comparateur d'immeubles">
+    <div id="comp">
+      <div class="tete">
+        <h2>Comparateur</h2>
+        <button id="fermerComp" aria-label="Fermer" style="border:0;background:var(--fond);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px;color:var(--encre-2)">✕</button>
+      </div>
+      <div class="grilleComp" id="grilleComp"></div>
+      <p class="noteComp">Le plus sobre est désigné par la consommation au m² la plus basse parmi les immeubles
+      ayant des DPE réels. Les valeurs marquées « estimation » sont des ordres de grandeur simulés et ne
+      participent pas au classement.</p>
+    </div>
   </div>
 
   <aside id="panneau" class="ferme" aria-label="Détail de l'immeuble">
@@ -165,7 +242,7 @@
    - la zone n'est marquée "chargée" que si les bâtiments arrivent
 ============================================================ */
 
-const PARIS = [48.8566, 2.3522];
+const IDF = [48.72, 2.42];        // vue de départ : Île-de-France
 const ZOOM_BATIMENTS = 17;
 const API_DPE = 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines';
 const TARIF_ELEC = 0.2016;
@@ -182,7 +259,7 @@ let overpassIdx = 0;
 const COULEURS_DPE = { A:'#319834', B:'#33CC31', C:'#C3D545', D:'#F0C300', E:'#FCB900', F:'#EF7D00', G:'#E30613' };
 const GRIS_SANS_DPE = '#B9C2C9';
 
-const map = L.map('map', { zoomControl: true }).setView(PARIS, 13);
+const map = L.map('map', { zoomControl: true }).setView(IDF, 10);
 map.zoomControl.setPosition('bottomright');
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
@@ -254,11 +331,11 @@ document.addEventListener('click', e => {
 async function chercherRue(q){
   try {
     const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=fr' +
-      '&viewbox=2.2242,48.9021,2.4699,48.8156&bounded=1&q=' + encodeURIComponent(q + ', Paris');
+      '&viewbox=1.44,49.25,3.56,48.10&bounded=1&q=' + encodeURIComponent(q);
     const rep = await fetchTimeout(url, { headers: { 'Accept-Language': 'fr' } }, 10000);
     const data = await rep.json();
     if (!data.length) {
-      resultats.innerHTML = '<button disabled style="color:#5A6B78">Aucune rue trouvée dans Paris</button>';
+      resultats.innerHTML = '<button disabled style="color:#5A6B78">Aucun résultat en Île-de-France</button>';
       resultats.style.display = 'block'; return;
     }
     resultats.innerHTML = data.map((r, i) => {
@@ -273,7 +350,8 @@ async function chercherRue(q){
         const r = data[+b.dataset.i];
         resultats.style.display = 'none';
         champInput.value = r.display_name.split(',')[0].trim();
-        map.flyTo([+r.lat, +r.lon], 18, { duration: 1.2 });
+        const ville = ['city','town','village','municipality','suburb'].includes(r.addresstype);
+        map.flyTo([+r.lat, +r.lon], ville ? 17 : 18, { duration: 1.2 });
       });
     });
   } catch {
@@ -451,6 +529,7 @@ async function selectionner(bat){
   }
   document.getElementById('titre').textContent = adresse || 'Immeuble sélectionné';
   document.getElementById('sousTitre').textContent = adresse ? 'Paris' : 'Recherche de l\u2019adresse…';
+  bat.adresse = adresse || null;
   afficherDetail(bat);
   panneau.classList.remove('ferme');
 
@@ -462,9 +541,11 @@ async function selectionner(bat){
       const d = await rep.json();
       const a = d.address || {};
       adresse = [a.house_number, a.road].filter(Boolean).join(' ') || d.display_name.split(',')[0];
+      bat.adresse = adresse;
       document.getElementById('titre').textContent = adresse;
       document.getElementById('sousTitre').textContent =
         [a.suburb || a.city_district, a.postcode].filter(Boolean).join(' · ') || 'Paris';
+      majBarreComp();
     } catch { document.getElementById('sousTitre').textContent = 'Adresse indisponible'; }
   }
 }
@@ -521,6 +602,7 @@ function afficherDetail(bat){
       peut compter plus de logements que de diagnostics. Coût estimé sur la base de ${TARIF_ELEC} €/kWh,
       à titre indicatif.</p>
     `;
+    brancherBoutonComp(bat);
     return;
   }
 
@@ -543,6 +625,100 @@ function afficherDetail(bat){
     <p class="note">Estimation générée localement (stable pour cet immeuble), basée sur la moyenne du parc
     parisien. Elle sera remplacée par de vraies données dès qu'un DPE sera déposé.</p>
   `;
+  brancherBoutonComp(bat);
+}
+
+/* ---------------- comparateur ---------------- */
+const comparaison = [];   // 3 immeubles max
+const MAX_COMP = 3;
+
+function dansComp(bat){ return comparaison.some(b => b.id === bat.id); }
+
+function brancherBoutonComp(bat){
+  const contenu = document.getElementById('contenu');
+  const btn = document.createElement('button');
+  btn.className = 'btnComp' + (dansComp(bat) ? ' actif' : '');
+  btn.textContent = dansComp(bat) ? '✓ Dans le comparateur · retirer'
+    : (comparaison.length >= MAX_COMP ? 'Comparateur plein (3 max)' : '+ Ajouter au comparateur');
+  btn.disabled = !dansComp(bat) && comparaison.length >= MAX_COMP;
+  btn.addEventListener('click', () => {
+    if (dansComp(bat)) {
+      comparaison.splice(comparaison.findIndex(b => b.id === bat.id), 1);
+    } else if (comparaison.length < MAX_COMP) {
+      comparaison.push(bat);
+    }
+    majBarreComp();
+    afficherDetail(bat);   // rafraîchit l'état du bouton
+  });
+  contenu.insertBefore(btn, contenu.firstChild);
+}
+
+function majBarreComp(){
+  const barre = document.getElementById('barreComp');
+  const puces = document.getElementById('pucesComp');
+  const btn = document.getElementById('btnOuvrirComp');
+  if (!comparaison.length) { barre.classList.remove('visible'); return; }
+  barre.classList.add('visible');
+  puces.innerHTML = comparaison.map((b, i) =>
+    `<span class="puce"><span>${b.adresse || 'Immeuble ' + (i + 1)}</span>
+     <button data-i="${i}" aria-label="Retirer">✕</button></span>`).join('');
+  puces.querySelectorAll('button').forEach(x => x.addEventListener('click', () => {
+    comparaison.splice(+x.dataset.i, 1);
+    majBarreComp();
+  }));
+  btn.textContent = `Comparer (${comparaison.length})`;
+  btn.disabled = comparaison.length < 2;
+}
+
+function statsBat(bat){
+  if (bat.dpe.length) {
+    const consos = bat.dpe.map(r => Number(F.consoM2(r))).filter(v => v > 0);
+    const consoMoy = consos.length ? Math.round(consos.reduce((a, b) => a + b, 0) / consos.length) : null;
+    const surfaces = bat.dpe.map(r => Number(F.surface(r))).filter(v => v > 0);
+    const surfTot = surfaces.length ? Math.round(surfaces.reduce((a, b) => a + b, 0)) : null;
+    const annees = bat.dpe.map(r => parseInt(F.annee(r))).filter(v => v > 1000);
+    return {
+      reel: true, cl: etiquetteMediane(bat.dpe), nb: bat.dpe.length, consoMoy, surfTot,
+      coutAn: (consoMoy && surfTot) ? Math.round(consoMoy * surfTot * TARIF_ELEC) : null,
+      annee: annees.length ? Math.round(annees.reduce((a, b) => a + b, 0) / annees.length) : null
+    };
+  }
+  const est = estimation(bat.el);
+  return { reel: false, cl: null, nb: 0, consoMoy: est.kwhM2An, surfTot: est.surface,
+    coutAn: Math.round(est.surface * est.kwhM2An * TARIF_ELEC), annee: null };
+}
+
+document.getElementById('btnOuvrirComp').addEventListener('click', ouvrirComparateur);
+document.getElementById('fermerComp').addEventListener('click', () => {
+  document.getElementById('voileComp').classList.remove('visible');
+});
+document.getElementById('voileComp').addEventListener('click', e => {
+  if (e.target.id === 'voileComp') e.target.classList.remove('visible');
+});
+
+function ouvrirComparateur(){
+  if (comparaison.length < 2) return;
+  const stats = comparaison.map(b => ({ bat: b, s: statsBat(b) }));
+  const reels = stats.filter(x => x.s.reel && x.s.consoMoy);
+  const gagnant = reels.length >= 2
+    ? reels.reduce((a, b) => a.s.consoMoy <= b.s.consoMoy ? a : b).bat.id
+    : null;
+
+  const fmt = (v, u) => v !== null && v !== undefined ? v.toLocaleString('fr-FR') + (u || '') : '–';
+  const grille = document.getElementById('grilleComp');
+  grille.style.gridTemplateColumns = `repeat(${stats.length}, 1fr)`;
+  grille.innerHTML = stats.map(({ bat, s }) => `
+    <div class="colComp${bat.id === gagnant ? ' gagnant' : ''}">
+      ${bat.id === gagnant ? '<span class="ruban">Le plus sobre</span>' : ''}
+      <div class="adr">${bat.adresse || 'Immeuble'}</div>
+      <div class="srcComp ${s.reel ? 'reel' : 'estime'}">${s.reel ? s.nb + ' DPE réels' : 'Estimation'}</div>
+      <div class="clComp" style="background:${s.cl ? COULEURS_DPE[s.cl] : GRIS_SANS_DPE}">${s.cl || '?'}</div>
+      <div class="ligneStat"><span class="l">Conso au m²</span><span class="v">${fmt(s.consoMoy, ' kWh/m²/an')}</span></div>
+      <div class="ligneStat"><span class="l">Surface ${s.reel ? 'diagnostiquée' : 'estimée'}</span><span class="v">${fmt(s.surfTot, ' m²')}</span></div>
+      <div class="ligneStat"><span class="l">Ordre de coût / an</span><span class="v">${s.coutAn !== null ? '≈ ' + fmt(s.coutAn, ' €') : '–'}</span></div>
+      <div class="ligneStat"><span class="l">Construction (moy.)</span><span class="v">${s.annee || '–'}</span></div>
+    </div>`).join('');
+  document.getElementById('voileComp').classList.add('visible');
 }
 
 function estimation(el){
