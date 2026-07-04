@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conso Paris · La performance énergétique des immeubles parisiens, immeuble par immeuble</title>
+<meta name="description" content="Cherchez une rue, cliquez sur un immeuble, lisez ses diagnostics énergétiques réels. Données publiques ADEME et OpenStreetMap, gratuit, sans inscription.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --zinc:#E9ECEE; --encre:#22303C; --encre-2:#5A6B78;
+    --laiton:#C98A2D; --eau:#3B7EA1; --brique:#C4552F;
+    --ligne:#D6DBDF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color:var(--encre);background:#fff;line-height:1.6;
+  }
+  .display{font-family:"Archivo",system-ui,sans-serif;font-variation-settings:"wdth" 72;font-weight:850;letter-spacing:-.015em}
+
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+
+  /* ---------- nav ---------- */
+  nav{position:sticky;top:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ligne);z-index:50}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;text-decoration:none;color:var(--encre)}
+  .logo svg{display:block}
+  nav .liens{display:flex;gap:22px;align-items:center}
+  nav .liens a{font-size:14px;font-weight:600;color:var(--encre-2);text-decoration:none}
+  nav .liens a:hover{color:var(--encre)}
+  .btn{
+    display:inline-block;background:var(--encre);color:#fff;font-weight:700;font-size:14px;
+    padding:11px 22px;border-radius:10px;text-decoration:none;transition:.15s;
+  }
+  .btn:hover{background:#33455A}
+  .btn.grand{font-size:16px;padding:15px 30px}
+  .btn.clair{background:#fff;color:var(--encre);border:1px solid var(--ligne)}
+  .btn.clair:hover{background:var(--zinc)}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--laiton);outline-offset:2px}
+
+  /* ---------- hero ---------- */
+  .hero{background:linear-gradient(180deg,#F6F8F9 0%,#fff 100%);padding:72px 0 0;overflow:hidden}
+  .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+  @media(max-width:860px){.hero .wrap{grid-template-columns:1fr}}
+  .hero h1{font-size:clamp(34px,5.4vw,56px);line-height:1.04;margin-bottom:20px}
+  .hero h1 em{font-style:normal;color:var(--laiton)}
+  .hero p{font-size:17px;color:var(--encre-2);max-width:46ch;margin-bottom:28px}
+  .hero .actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .hero .src{font-size:12.5px;color:var(--encre-2)}
+  .hero .src b{color:var(--encre)}
+
+  /* skyline SVG */
+  .skyline{width:100%;display:block;margin-top:8px}
+  .skyline .fen{fill:rgba(34,48,60,.22)}
+
+  /* ---------- bande étiquettes ---------- */
+  .bande{border-top:1px solid var(--ligne);border-bottom:1px solid var(--ligne);background:#fff}
+  .bande .wrap{display:flex;gap:0;align-items:stretch;flex-wrap:wrap}
+  .bande .cl{
+    flex:1;min-width:88px;text-align:center;padding:14px 6px;color:#fff;font-weight:900;
+    font-size:15px;letter-spacing:.02em;
+  }
+  .bande .cl span{display:block;font-size:10.5px;font-weight:600;opacity:.92;letter-spacing:.04em}
+
+  /* ---------- sections ---------- */
+  section{padding:76px 0}
+  section.grise{background:#F6F8F9}
+  .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--laiton);font-weight:800;margin-bottom:10px}
+  h2{font-size:clamp(26px,3.6vw,36px);line-height:1.12;margin-bottom:14px}
+  .intro{color:var(--encre-2);font-size:16px;max-width:60ch;margin-bottom:40px}
+
+  .etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:760px){.etapes{grid-template-columns:1fr}}
+  .etape{background:#fff;border:1px solid var(--ligne);border-radius:16px;padding:26px 24px}
+  section.grise .etape{box-shadow:0 2px 10px rgba(34,48,60,.05)}
+  .etape .num{
+    width:38px;height:38px;border-radius:10px;background:var(--encre);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;margin-bottom:16px;
+    font-family:"Archivo",sans-serif;
+  }
+  .etape h3{font-size:17px;margin-bottom:8px}
+  .etape p{font-size:14px;color:var(--encre-2)}
+  .etape p b{color:var(--encre)}
+
+  .publics{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  @media(max-width:760px){.publics{grid-template-columns:1fr}}
+  .public{border:1px solid var(--ligne);border-radius:16px;padding:24px;background:#fff;position:relative;overflow:hidden}
+  .public::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--k)}
+  .public h3{font-size:16px;margin-bottom:6px}
+  .public p{font-size:14px;color:var(--encre-2)}
+
+  .sources{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:760px){.sources{grid-template-columns:1fr}}
+  .source{border:1px solid var(--ligne);border-radius:16px;padding:22px}
+  .source .tag{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--eau);margin-bottom:8px}
+  .source h3{font-size:15.5px;margin-bottom:6px}
+  .source p{font-size:13.5px;color:var(--encre-2)}
+
+  .honnete{margin-top:26px;border:1px dashed var(--ligne);border-radius:14px;padding:18px 20px;font-size:13.5px;color:var(--encre-2);max-width:74ch}
+  .honnete b{color:var(--encre)}
+
+  /* ---------- CTA final ---------- */
+  .final{background:var(--encre);color:#fff;text-align:center;padding:84px 0}
+  .final h2{color:#fff;margin-bottom:12px}
+  .final p{color:#B8C4CE;font-size:16px;margin-bottom:30px}
+  .final .btn{background:var(--laiton)}
+  .final .btn:hover{background:#DBA045}
+
+  footer{padding:30px 0;font-size:12.5px;color:var(--encre-2);border-top:1px solid var(--ligne)}
+  footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  footer a{color:var(--encre-2)}
+
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="index.html" aria-label="Conso Paris, accueil">
+      <svg width="26" height="26" viewBox="0 0 26 26"><rect x="1" y="9" width="7" height="16" rx="1.5" fill="#C98A2D"/><rect x="9.5" y="4" width="7" height="21" rx="1.5" fill="#22303C"/><rect x="18" y="12" width="7" height="13" rx="1.5" fill="#3B7EA1"/></svg>
+      Conso Paris
+    </a>
+    <div class="liens">
+      <a href="#comment">Comment ça marche</a>
+      <a href="#publics">Pour qui</a>
+      <a href="#donnees">Les données</a>
+      <a class="btn" href="carte.html">Ouvrir la carte</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <h1 class="display">Chaque immeuble de Paris a un bilan énergie.<br><em>Le voici.</em></h1>
+      <p>Cherchez une rue, cliquez sur un immeuble : la carte affiche ses diagnostics de
+      performance énergétique réels, déposés à l'ADEME par les diagnostiqueurs. Étiquette,
+      consommation au m², année de construction, ordre de coût annuel.</p>
+      <div class="actions">
+        <a class="btn grand" href="carte.html">Explorer la carte</a>
+        <a class="btn grand clair" href="#comment">Voir comment ça marche</a>
+      </div>
+      <p class="src">Gratuit, sans compte, sans cookie. Sources publiques : <b>ADEME</b> et <b>OpenStreetMap</b>.</p>
+    </div>
+
+    <!-- Skyline haussmannienne colorée par classes DPE -->
+    <svg class="skyline" viewBox="0 0 480 300" role="img" aria-label="Façade parisienne dont chaque immeuble est coloré selon son étiquette énergie">
+      <rect x="0" y="60" width="70" height="240" rx="3" fill="#33CC31"/>
+      <polygon points="0,60 35,34 70,60" fill="#4A5560"/>
+      <rect x="76" y="96" width="78" height="204" rx="3" fill="#F0C300"/>
+      <polygon points="76,96 115,72 154,96" fill="#4A5560"/>
+      <rect x="160" y="44" width="86" height="256" rx="3" fill="#EF7D00"/>
+      <polygon points="160,44 203,16 246,44" fill="#4A5560"/>
+      <rect x="252" y="110" width="72" height="190" rx="3" fill="#E30613"/>
+      <polygon points="252,110 288,86 324,110" fill="#4A5560"/>
+      <rect x="330" y="70" width="80" height="230" rx="3" fill="#C3D545"/>
+      <polygon points="330,70 370,44 410,70" fill="#4A5560"/>
+      <rect x="416" y="126" width="64" height="174" rx="3" fill="#B9C2C9"/>
+      <polygon points="416,126 448,104 480,126" fill="#4A5560"/>
+      <g class="fen">
+        <rect x="12" y="80" width="12" height="22" rx="2"/><rect x="30" y="80" width="12" height="22" rx="2"/><rect x="48" y="80" width="12" height="22" rx="2"/>
+        <rect x="12" y="122" width="12" height="22" rx="2"/><rect x="30" y="122" width="12" height="22" rx="2"/><rect x="48" y="122" width="12" height="22" rx="2"/>
+        <rect x="12" y="164" width="12" height="22" rx="2"/><rect x="30" y="164" width="12" height="22" rx="2"/><rect x="48" y="164" width="12" height="22" rx="2"/>
+        <rect x="12" y="206" width="12" height="22" rx="2"/><rect x="30" y="206" width="12" height="22" rx="2"/><rect x="48" y="206" width="12" height="22" rx="2"/>
+        <rect x="12" y="248" width="12" height="34" rx="2"/><rect x="30" y="248" width="12" height="34" rx="2"/><rect x="48" y="248" width="12" height="34" rx="2"/>
+        <rect x="90" y="116" width="12" height="22" rx="2"/><rect x="110" y="116" width="12" height="22" rx="2"/><rect x="130" y="116" width="12" height="22" rx="2"/>
+        <rect x="90" y="158" width="12" height="22" rx="2"/><rect x="110" y="158" width="12" height="22" rx="2"/><rect x="130" y="158" width="12" height="22" rx="2"/>
+        <rect x="90" y="200" width="12" height="22" rx="2"/><rect x="110" y="200" width="12" height="22" rx="2"/><rect x="130" y="200" width="12" height="22" rx="2"/>
+        <rect x="90" y="242" width="12" height="38" rx="2"/><rect x="110" y="242" width="12" height="38" rx="2"/><rect x="130" y="242" width="12" height="38" rx="2"/>
+        <rect x="174" y="64" width="13" height="24" rx="2"/><rect x="196" y="64" width="13" height="24" rx="2"/><rect x="218" y="64" width="13" height="24" rx="2"/>
+        <rect x="174" y="110" width="13" height="24" rx="2"/><rect x="196" y="110" width="13" height="24" rx="2"/><rect x="218" y="110" width="13" height="24" rx="2"/>
+        <rect x="174" y="156" width="13" height="24" rx="2"/><rect x="196" y="156" width="13" height="24" rx="2"/><rect x="218" y="156" width="13" height="24" rx="2"/>
+        <rect x="174" y="202" width="13" height="24" rx="2"/><rect x="196" y="202" width="13" height="24" rx="2"/><rect x="218" y="202" width="13" height="24" rx="2"/>
+        <rect x="174" y="248" width="13" height="36" rx="2"/><rect x="196" y="248" width="13" height="36" rx="2"/><rect x="218" y="248" width="13" height="36" rx="2"/>
+        <rect x="264" y="130" width="12" height="22" rx="2"/><rect x="283" y="130" width="12" height="22" rx="2"/><rect x="302" y="130" width="12" height="22" rx="2"/>
+        <rect x="264" y="172" width="12" height="22" rx="2"/><rect x="283" y="172" width="12" height="22" rx="2"/><rect x="302" y="172" width="12" height="22" rx="2"/>
+        <rect x="264" y="214" width="12" height="22" rx="2"/><rect x="283" y="214" width="12" height="22" rx="2"/><rect x="302" y="214" width="12" height="22" rx="2"/>
+        <rect x="264" y="256" width="12" height="28" rx="2"/><rect x="283" y="256" width="12" height="28" rx="2"/><rect x="302" y="256" width="12" height="28" rx="2"/>
+        <rect x="344" y="90" width="12" height="22" rx="2"/><rect x="364" y="90" width="12" height="22" rx="2"/><rect x="384" y="90" width="12" height="22" rx="2"/>
+        <rect x="344" y="132" width="12" height="22" rx="2"/><rect x="364" y="132" width="12" height="22" rx="2"/><rect x="384" y="132" width="12" height="22" rx="2"/>
+        <rect x="344" y="174" width="12" height="22" rx="2"/><rect x="364" y="174" width="12" height="22" rx="2"/><rect x="384" y="174" width="12" height="22" rx="2"/>
+        <rect x="344" y="216" width="12" height="22" rx="2"/><rect x="364" y="216" width="12" height="22" rx="2"/><rect x="384" y="216" width="12" height="22" rx="2"/>
+        <rect x="344" y="258" width="12" height="26" rx="2"/><rect x="364" y="258" width="12" height="26" rx="2"/><rect x="384" y="258" width="12" height="26" rx="2"/>
+        <rect x="428" y="146" width="11" height="20" rx="2"/><rect x="446" y="146" width="11" height="20" rx="2"/><rect x="464" y="146" width="11" height="20" rx="2"/>
+        <rect x="428" y="186" width="11" height="20" rx="2"/><rect x="446" y="186" width="11" height="20" rx="2"/><rect x="464" y="186" width="11" height="20" rx="2"/>
+        <rect x="428" y="226" width="11" height="20" rx="2"/><rect x="446" y="226" width="11" height="20" rx="2"/><rect x="464" y="226" width="11" height="20" rx="2"/>
+        <rect x="428" y="266" width="11" height="20" rx="2"/><rect x="446" y="266" width="11" height="20" rx="2"/><rect x="464" y="266" width="11" height="20" rx="2"/>
+      </g>
+    </svg>
+  </div>
+</header>
+
+<div class="bande" aria-hidden="true">
+  <div class="wrap">
+    <div class="cl" style="background:#319834">A<span>≤ 70 kWh/m²/an</span></div>
+    <div class="cl" style="background:#33CC31">B<span>71 à 110</span></div>
+    <div class="cl" style="background:#C3D545">C<span>111 à 180</span></div>
+    <div class="cl" style="background:#F0C300">D<span>181 à 250</span></div>
+    <div class="cl" style="background:#FCB900">E<span>251 à 330</span></div>
+    <div class="cl" style="background:#EF7D00">F<span>331 à 420</span></div>
+    <div class="cl" style="background:#E30613">G<span>&gt; 420</span></div>
+  </div>
+</div>
+
+<section id="comment" class="grise">
+  <div class="wrap">
+    <div class="eyebrow">Comment ça marche</div>
+    <h2 class="display">Trois gestes, zéro inscription</h2>
+    <p class="intro">La carte fonctionne dans votre navigateur, sans compte et sans installation.
+    Elle interroge en direct les bases publiques françaises.</p>
+    <div class="etapes">
+      <div class="etape">
+        <div class="num">1</div>
+        <h3>Cherchez votre rue</h3>
+        <p>Tapez un nom de rue dans la barre de recherche, ou baladez-vous à la souris.
+        La carte couvre <b>tout Paris</b>, du 1er au 20e.</p>
+      </div>
+      <div class="etape">
+        <div class="num">2</div>
+        <h3>Repérez les couleurs</h3>
+        <p>Au niveau du quartier, chaque immeuble prend la couleur de son étiquette énergie
+        réelle, du <b>vert A</b> au <b>rouge G</b>. Gris : aucun diagnostic déposé.</p>
+      </div>
+      <div class="etape">
+        <div class="num">3</div>
+        <h3>Cliquez sur un immeuble</h3>
+        <p>Le panneau détaille les diagnostics du bâtiment : consommation au m², surfaces,
+        années de construction et un <b>ordre de coût annuel</b>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="publics">
+  <div class="wrap">
+    <div class="eyebrow">Pour qui</div>
+    <h2 class="display">Quatre usages concrets</h2>
+    <p class="intro">Le DPE conditionne désormais les loyers, les ventes et les travaux.
+    Le lire sur une carte change la façon de décider.</p>
+    <div class="publics">
+      <div class="public" style="--k:var(--laiton)">
+        <h3>Acheteurs et locataires</h3>
+        <p>Avant de visiter, vérifiez l'étiquette de l'immeuble et de ses voisins. Un G se
+        chauffe à prix d'or et les passoires sortent progressivement du marché locatif
+        (G interdit à la location depuis 2025, F à partir de 2028).</p>
+      </div>
+      <div class="public" style="--k:var(--eau)">
+        <h3>Syndics et conseils syndicaux</h3>
+        <p>Situez votre copropriété par rapport au quartier, appuyez un vote de travaux en AG
+        avec des chiffres publics, identifiez les immeubles voisins qui ont déjà rénové.</p>
+      </div>
+      <div class="public" style="--k:var(--brique)">
+        <h3>Agents immobiliers et diagnostiqueurs</h3>
+        <p>Retrouvez le DPE d'un bien à l'adresse, préparez un avis de valeur, ciblez les
+        immeubles F et G d'un secteur pour proposer un audit énergétique.</p>
+      </div>
+      <div class="public" style="--k:var(--encre)">
+        <h3>Collectivités et associations</h3>
+        <p>Visualisez la concentration de passoires thermiques rue par rue pour orienter
+        les aides à la rénovation et les campagnes d'information.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="donnees" class="grise">
+  <div class="wrap">
+    <div class="eyebrow">Les données</div>
+    <h2 class="display">Rien d'inventé, tout est public</h2>
+    <p class="intro">Trois sources ouvertes, interrogées en direct. Aucune donnée personnelle
+    n'est collectée : le site n'a ni compte, ni cookie, ni serveur à nous.</p>
+    <div class="sources">
+      <div class="source">
+        <div class="tag">Diagnostics</div>
+        <h3>ADEME · Observatoire DPE</h3>
+        <p>Plus de 15 millions de diagnostics déposés depuis juillet 2021, en licence ouverte.
+        Étiquette, consommation, surface, année de construction.</p>
+      </div>
+      <div class="source">
+        <div class="tag">Bâtiments</div>
+        <h3>OpenStreetMap</h3>
+        <p>Les contours réels de chaque bâtiment parisien, dessinés et maintenus par la
+        communauté OSM. Fond de carte inclus.</p>
+      </div>
+      <div class="source">
+        <div class="tag">Adresses</div>
+        <h3>Nominatim</h3>
+        <p>La recherche de rue et l'adresse de chaque immeuble, résolues par le géocodeur
+        libre d'OpenStreetMap.</p>
+      </div>
+    </div>
+    <div class="honnete">
+      <b>À lire avant de conclure.</b> Un DPE décrit un logement, pas l'immeuble entier : un
+      bâtiment de 40 appartements peut n'avoir que 3 diagnostics, ceux des biens vendus ou
+      loués depuis 2021. La couleur affichée est la médiane des DPE connus. Les données brutes
+      viennent des diagnostiqueurs, l'ADEME ne les corrige pas. Utilisez cette carte comme un
+      point de départ, pas comme une expertise.
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2 class="display">Votre immeuble est déjà sur la carte</h2>
+    <p>Tapez votre rue et regardez ce que disent les diagnostics.</p>
+    <a class="btn grand" href="carte.html">Ouvrir la carte</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Conso Paris · projet open data, sans but commercial</span>
+    <span>Données : <a href="https://data.ademe.fr/datasets/dpe03existant" target="_blank" rel="noopener">ADEME</a> ·
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · licence ouverte</span>
+  </div>
+</footer>
+
+</body>
+</html>

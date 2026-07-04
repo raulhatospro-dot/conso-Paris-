@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte · Conso Paris</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --encre:#22303C; --encre-2:#5A6B78;
+    --laiton:#C98A2D; --eau:#3B7EA1; --brique:#C4552F; --vert:#4C8A5C;
+    --ligne:#D6DBDF; --fond:#EEF0F2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--encre);overflow:hidden}
+
+  #app{display:flex;height:100vh}
+  #map{flex:1;min-width:0}
+
+  /* ---------- barre du haut ---------- */
+  #barre{position:absolute;top:14px;left:14px;right:14px;z-index:1000;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+  #barre > *{pointer-events:auto}
+  #accueil{
+    display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--ligne);border-radius:12px;
+    padding:11px 16px;font-size:14px;font-weight:700;color:var(--encre);text-decoration:none;
+    box-shadow:0 4px 18px rgba(34,48,60,.14);white-space:nowrap;
+  }
+  #accueil:hover{background:var(--fond)}
+  #recherche{position:relative;width:min(360px,100%)}
+  #recherche input{
+    width:100%;padding:12px 16px;border:1px solid var(--ligne);border-radius:12px;
+    font-size:14px;box-shadow:0 4px 18px rgba(34,48,60,.14);outline:none;
+  }
+  #recherche input:focus{border-color:var(--eau)}
+  #resultats{
+    margin-top:6px;background:#fff;border:1px solid var(--ligne);border-radius:12px;
+    box-shadow:0 4px 18px rgba(34,48,60,.14);overflow:hidden;display:none;max-height:260px;overflow-y:auto;
+  }
+  #resultats button{
+    display:block;width:100%;text-align:left;border:0;background:#fff;padding:10px 14px;
+    font-size:13.5px;cursor:pointer;border-top:1px solid #F0F2F4;line-height:1.4;
+  }
+  #resultats button:first-child{border-top:0}
+  #resultats button:hover,#resultats button:focus-visible{background:#F4F6F8;outline:none}
+  #resultats .rue{font-weight:700}
+  #resultats .ctx{color:var(--encre-2);font-size:12px}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--laiton);outline-offset:2px}
+
+  /* ---------- badge état + légende ---------- */
+  #etat{
+    position:absolute;bottom:20px;left:14px;z-index:1000;background:#fff;border:1px solid var(--ligne);
+    border-radius:999px;padding:8px 10px 8px 16px;font-size:13px;font-weight:600;color:var(--encre-2);
+    box-shadow:0 4px 14px rgba(34,48,60,.12);display:flex;align-items:center;gap:10px;max-width:calc(100vw - 28px);
+  }
+  #etat .pt{width:9px;height:9px;border-radius:50%;background:var(--laiton);flex:0 0 9px}
+  #etat.ok .pt{background:var(--vert)}
+  #etat.charge .pt{background:var(--eau);animation:pulse 1s infinite}
+  #etat.erreur .pt{background:var(--brique)}
+  @keyframes pulse{50%{opacity:.3}}
+  #reessayer{
+    display:none;border:0;background:var(--encre);color:#fff;font-size:12.5px;font-weight:700;
+    padding:6px 14px;border-radius:999px;cursor:pointer;
+  }
+  #etat.erreur #reessayer{display:inline-block}
+
+  #legende{
+    position:absolute;bottom:64px;left:14px;z-index:1000;background:#fff;border:1px solid var(--ligne);
+    border-radius:12px;padding:10px 14px;box-shadow:0 4px 14px rgba(34,48,60,.12);display:none;
+  }
+  #legende .titre{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--encre-2);margin-bottom:7px;font-weight:700}
+  #legende .ln{display:flex;gap:5px;align-items:center}
+  #legende .cl{width:22px;height:16px;border-radius:4px;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  #legende .note{font-size:10.5px;color:var(--encre-2);margin-top:6px;max-width:200px;line-height:1.4}
+
+  /* ---------- panneau ---------- */
+  #panneau{
+    width:400px;max-width:100vw;background:#fff;border-left:1px solid var(--ligne);
+    display:flex;flex-direction:column;transition:margin-right .25s ease;
+  }
+  #panneau.ferme{margin-right:-400px}
+  @media(max-width:760px){
+    #panneau{position:absolute;right:0;top:0;bottom:0;z-index:1100;box-shadow:-8px 0 30px rgba(34,48,60,.18)}
+    #accueil span{display:none}
+  }
+  #panneau header{padding:18px 20px 14px;border-bottom:1px solid var(--ligne);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  #panneau h2{font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.25}
+  #panneau .sous{font-size:12.5px;color:var(--encre-2);margin-top:4px}
+  #fermer{border:0;background:var(--fond);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:15px;color:var(--encre-2);flex:0 0 30px}
+  #fermer:hover{background:#E1E5E8}
+  #contenu{flex:1;overflow-y:auto;padding:16px 20px 24px}
+
+  .badgeSource{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    padding:4px 10px;border-radius:999px;margin-bottom:14px}
+  .src-reel{background:#E4F0E7;color:#2E6B3E}
+  .src-estime{background:#F5EBDA;color:#8A6217}
+
+  .grandeEtiquette{display:flex;align-items:center;gap:14px;border:1px solid var(--ligne);border-radius:12px;padding:14px;margin-bottom:12px}
+  .grandeEtiquette .cl{width:52px;height:52px;border-radius:10px;color:#fff;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:0 0 52px}
+  .grandeEtiquette .txt{font-size:13px;line-height:1.55;color:var(--encre-2)}
+  .grandeEtiquette .txt b{color:var(--encre);font-size:14px}
+
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .kpi{border:1px solid var(--ligne);border-radius:12px;padding:12px 13px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--k)}
+  .kpi .lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--encre-2)}
+  .kpi .val{font-size:20px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .val small{font-size:12px;font-weight:600;color:var(--encre-2)}
+
+  .bloc{border:1px solid var(--ligne);border-radius:12px;padding:14px;margin-bottom:12px}
+  .bloc h3{font-size:13px;font-weight:700;margin-bottom:10px}
+  .ligneDpe{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #F0F2F4;font-size:12.5px;line-height:1.45}
+  .ligneDpe:first-of-type{border-top:0;padding-top:0}
+  .ligneDpe .cl{width:26px;height:26px;border-radius:6px;color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 26px}
+  .ligneDpe .d{color:var(--encre-2)}
+  .ligneDpe b{color:var(--encre)}
+  .note{font-size:11.5px;color:var(--encre-2);line-height:1.55;margin-top:4px}
+  .vide{color:var(--encre-2);font-size:13.5px;line-height:1.6}
+
+  .leaflet-interactive.bat{cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+
+  <div id="barre">
+    <a id="accueil" href="index.html">← <span>Accueil</span></a>
+    <div id="recherche">
+      <input id="champ" type="text" placeholder="Chercher une rue de Paris (ex : rue des Martyrs)" autocomplete="off" aria-label="Chercher une rue">
+      <div id="resultats"></div>
+    </div>
+  </div>
+
+  <div id="legende">
+    <div class="titre">Étiquette DPE (données réelles ADEME)</div>
+    <div class="ln" id="legendeClasses"></div>
+    <div class="note">Gris : aucun DPE enregistré depuis juillet 2021 pour cet immeuble.</div>
+  </div>
+
+  <div id="etat">
+    <span class="pt"></span><span id="etatTxt">Zoomez sur un quartier pour afficher les immeubles</span>
+    <button id="reessayer">Réessayer</button>
+  </div>
+
+  <aside id="panneau" class="ferme" aria-label="Détail de l'immeuble">
+    <header>
+      <div>
+        <h2 id="titre">Immeuble</h2>
+        <div class="sous" id="sousTitre"></div>
+      </div>
+      <button id="fermer" aria-label="Fermer le panneau">✕</button>
+    </header>
+    <div id="contenu"></div>
+  </aside>
+</div>
+
+<script>
+/* ============================================================
+   Conso Paris — carte des immeubles + DPE réels ADEME (v3)
+   Corrections v3 :
+   - 4 serveurs Overpass en cascade avec délai max par requête
+   - nouvelle tentative automatique (jusqu'à 3) puis bouton Réessayer
+   - la zone n'est marquée "chargée" que si les bâtiments arrivent
+============================================================ */
+
+const PARIS = [48.8566, 2.3522];
+const ZOOM_BATIMENTS = 17;
+const API_DPE = 'https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant/lines';
+const TARIF_ELEC = 0.2016;
+
+/* Serveurs Overpass publics, essayés dans l'ordre */
+const OVERPASS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+];
+let overpassIdx = 0;
+
+const COULEURS_DPE = { A:'#319834', B:'#33CC31', C:'#C3D545', D:'#F0C300', E:'#FCB900', F:'#EF7D00', G:'#E30613' };
+const GRIS_SANS_DPE = '#B9C2C9';
+
+const map = L.map('map', { zoomControl: true }).setView(PARIS, 13);
+map.zoomControl.setPosition('bottomright');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · DPE : ADEME'
+}).addTo(map);
+
+/* ---------------- état global ---------------- */
+const coucheBats = L.layerGroup().addTo(map);
+const zonesChargees = [];
+const batiments = [];
+const batIds = new Set();
+const dpePoints = [];
+const dpeIds = new Set();
+let batSelectionne = null;
+let timerCharge = null;
+let chargementEnCours = false;
+let apiDpeOk = true;
+
+const etat = document.getElementById('etat');
+const etatTxt = document.getElementById('etatTxt');
+const btnReessayer = document.getElementById('reessayer');
+function majEtat(mode, txt){ etat.className = mode; etatTxt.textContent = txt; }
+btnReessayer.addEventListener('click', () => chargerZone(true));
+
+document.getElementById('legendeClasses').innerHTML =
+  Object.entries(COULEURS_DPE).map(([c, col]) => `<span class="cl" style="background:${col}">${c}</span>`).join('') +
+  `<span class="cl" style="background:${GRIS_SANS_DPE}"> </span>`;
+
+/* fetch avec délai maximum */
+function fetchTimeout(url, options = {}, ms = 15000){
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  return fetch(url, { ...options, signal: ctl.signal }).finally(() => clearTimeout(t));
+}
+
+/* ---------------- lecture tolérante des champs ADEME ---------------- */
+function champ(rec, candidats){
+  for (const c of candidats) {
+    if (rec[c] !== undefined && rec[c] !== null && rec[c] !== '') return rec[c];
+  }
+  return null;
+}
+const F = {
+  etiquette : r => champ(r, ['etiquette_dpe','Etiquette_DPE']),
+  consoM2   : r => champ(r, ['conso_5_usages_par_m2_ep','Conso_5_usages_par_m²_é_primaire','conso_5_usages_par_m2_ef']),
+  surface   : r => champ(r, ['surface_habitable_logement','Surface_habitable_logement']),
+  annee     : r => champ(r, ['annee_construction','Année_construction','periode_construction','Période_construction']),
+  adresse   : r => champ(r, ['adresse_ban','Adresse_(BAN)','adresse_brut','Adresse_brute']),
+  dateDpe   : r => champ(r, ['date_etablissement_dpe','Date_établissement_DPE']),
+  numero    : r => champ(r, ['numero_dpe','N°DPE','_id']),
+  geopoint  : r => r._geopoint || null
+};
+
+/* ---------------- recherche de rue ---------------- */
+const champInput = document.getElementById('champ');
+const resultats = document.getElementById('resultats');
+let timerRecherche = null;
+
+champInput.addEventListener('input', () => {
+  clearTimeout(timerRecherche);
+  const q = champInput.value.trim();
+  if (q.length < 3) { resultats.style.display = 'none'; return; }
+  timerRecherche = setTimeout(() => chercherRue(q), 450);
+});
+document.addEventListener('click', e => {
+  if (!document.getElementById('recherche').contains(e.target)) resultats.style.display = 'none';
+});
+
+async function chercherRue(q){
+  try {
+    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=fr' +
+      '&viewbox=2.2242,48.9021,2.4699,48.8156&bounded=1&q=' + encodeURIComponent(q + ', Paris');
+    const rep = await fetchTimeout(url, { headers: { 'Accept-Language': 'fr' } }, 10000);
+    const data = await rep.json();
+    if (!data.length) {
+      resultats.innerHTML = '<button disabled style="color:#5A6B78">Aucune rue trouvée dans Paris</button>';
+      resultats.style.display = 'block'; return;
+    }
+    resultats.innerHTML = data.map((r, i) => {
+      const parts = r.display_name.split(',');
+      return `<button data-i="${i}">
+        <span class="rue">${parts[0].trim()}</span><br>
+        <span class="ctx">${parts.slice(1, 3).join(',').trim()}</span></button>`;
+    }).join('');
+    resultats.style.display = 'block';
+    resultats.querySelectorAll('button[data-i]').forEach(b => {
+      b.addEventListener('click', () => {
+        const r = data[+b.dataset.i];
+        resultats.style.display = 'none';
+        champInput.value = r.display_name.split(',')[0].trim();
+        map.flyTo([+r.lat, +r.lon], 18, { duration: 1.2 });
+      });
+    });
+  } catch {
+    majEtat('', 'Recherche indisponible, réessayez dans un instant');
+  }
+}
+
+/* ---------------- chargement d'une zone ---------------- */
+map.on('moveend', () => {
+  clearTimeout(timerCharge);
+  timerCharge = setTimeout(() => chargerZone(false), 400);
+});
+
+function bboxDejaChargee(b){
+  return zonesChargees.some(z =>
+    b.getSouth() >= z.s && b.getNorth() <= z.n && b.getWest() >= z.w && b.getEast() <= z.e);
+}
+
+async function chargerZone(force){
+  if (chargementEnCours) return;
+  if (map.getZoom() < ZOOM_BATIMENTS) {
+    majEtat('', 'Zoomez sur un quartier pour afficher les immeubles');
+    document.getElementById('legende').style.display = 'none';
+    return;
+  }
+  document.getElementById('legende').style.display = 'block';
+  const b = map.getBounds().pad(0.1);
+  if (!force && bboxDejaChargee(b)) {
+    majEtat('ok', 'Cliquez sur un immeuble : couleur = étiquette DPE réelle');
+    return;
+  }
+
+  chargementEnCours = true;
+  majEtat('charge', 'Chargement des immeubles du quartier…');
+
+  const promesseDpe = chargerDpe(b);          // en parallèle
+  const nb = await chargerBatiments(b);       // jusqu'à 3 tentatives internes
+  await promesseDpe;
+  chargementEnCours = false;
+
+  if (nb === null) {
+    majEtat('erreur', 'Les serveurs de bâtiments ne répondent pas.');
+    return;
+  }
+  zonesChargees.push({ s: b.getSouth(), n: b.getNorth(), w: b.getWest(), e: b.getEast() });
+  associer();
+  majEtat('ok', apiDpeOk
+    ? 'Cliquez sur un immeuble : couleur = étiquette DPE réelle'
+    : 'Immeubles affichés. DPE indisponibles pour le moment (API ADEME).');
+}
+
+/* ---- bâtiments OSM : cascade de serveurs + tentatives ---- */
+async function chargerBatiments(b){
+  const bbox = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(',');
+  const requete = `[out:json][timeout:20];way["building"](${bbox});out geom tags 800;`;
+
+  for (let essai = 0; essai < OVERPASS.length; essai++) {
+    const url = OVERPASS[(overpassIdx + essai) % OVERPASS.length];
+    if (essai > 0) majEtat('charge', `Serveur occupé, essai avec un serveur de secours (${essai + 1}/${OVERPASS.length})…`);
+    try {
+      const rep = await fetchTimeout(url, {
+        method: 'POST', body: 'data=' + encodeURIComponent(requete)
+      }, 16000);
+      if (!rep.ok) throw new Error('HTTP ' + rep.status);
+      const data = await rep.json();
+      if (!data || !Array.isArray(data.elements)) throw new Error('réponse invalide');
+      overpassIdx = (overpassIdx + essai) % OVERPASS.length;  // on retient le serveur qui marche
+      return dessiner(data.elements);
+    } catch { /* on passe au serveur suivant */ }
+  }
+  return null;
+}
+
+function dessiner(elements){
+  let nb = 0;
+  for (const el of elements) {
+    if (el.type !== 'way' || !el.geometry || batIds.has(el.id)) continue;
+    batIds.add(el.id);
+    const pts = el.geometry.map(p => [p.lat, p.lon]);
+    const poly = L.polygon(pts, {
+      className: 'bat', color: '#7A8894', weight: 1, opacity: .55,
+      fillColor: GRIS_SANS_DPE, fillOpacity: .4
+    }).addTo(coucheBats);
+    const bat = { id: el.id, poly, el, centre: poly.getBounds().getCenter(), dpe: [] };
+    poly.on('mouseover', () => { if (poly !== batSelectionne) poly.setStyle({ fillOpacity: .65, weight: 1.5 }); });
+    poly.on('mouseout',  () => { if (poly !== batSelectionne) poly.setStyle({ fillOpacity: .4, weight: 1 }); });
+    poly.on('click', () => selectionner(bat));
+    batiments.push(bat); nb++;
+  }
+  return nb;
+}
+
+/* ---- DPE réels via l'API ADEME ---- */
+async function chargerDpe(b){
+  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].join(',');
+  const select = ['etiquette_dpe','conso_5_usages_par_m2_ep','surface_habitable_logement',
+                  'annee_construction','adresse_ban','date_etablissement_dpe',
+                  'numero_dpe','_geopoint'].join(',');
+  let ok = await requeteDpe(`${API_DPE}?size=800&bbox=${bbox}&select=${encodeURIComponent(select)}`);
+  if (!ok) ok = await requeteDpe(`${API_DPE}?size=300&bbox=${bbox}`);
+  apiDpeOk = ok;
+}
+
+async function requeteDpe(url){
+  try {
+    const rep = await fetchTimeout(url, {}, 15000);
+    if (!rep.ok) return false;
+    const data = await rep.json();
+    if (!data || !Array.isArray(data.results)) return false;
+    for (const r of data.results) {
+      const gp = F.geopoint(r);
+      if (!gp) continue;
+      const id = F.numero(r) || gp + '|' + (F.surface(r) || '');
+      if (dpeIds.has(id)) continue;
+      dpeIds.add(id);
+      const [lat, lon] = gp.split(',').map(Number);
+      if (isNaN(lat) || isNaN(lon)) continue;
+      dpePoints.push({ lat, lon, rec: r, lie: false });
+    }
+    return true;
+  } catch { return false; }
+}
+
+/* ---- association DPE <-> bâtiments ---- */
+function distanceM(lat1, lon1, lat2, lon2){
+  const kx = 111320 * Math.cos(lat1 * Math.PI / 180), ky = 110574;
+  const dx = (lon2 - lon1) * kx, dy = (lat2 - lat1) * ky;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function associer(){
+  for (const p of dpePoints) {
+    if (p.lie) continue;
+    let meilleur = null, dMin = 35;
+    for (const bat of batiments) {
+      if (bat.poly.getBounds().pad(0.3).contains([p.lat, p.lon])) {
+        const d = distanceM(p.lat, p.lon, bat.centre.lat, bat.centre.lng);
+        if (d < dMin) { dMin = d; meilleur = bat; }
+      }
+    }
+    if (meilleur) { meilleur.dpe.push(p.rec); p.lie = true; }
+  }
+  for (const bat of batiments) colorier(bat);
+}
+
+function etiquetteMediane(dpe){
+  const ordre = 'ABCDEFG';
+  const vals = dpe.map(r => ordre.indexOf(F.etiquette(r))).filter(i => i >= 0).sort((a, b) => a - b);
+  if (!vals.length) return null;
+  return ordre[vals[Math.floor(vals.length / 2)]];
+}
+
+function colorier(bat){
+  const cl = etiquetteMediane(bat.dpe);
+  bat.poly.setStyle({ fillColor: cl ? COULEURS_DPE[cl] : GRIS_SANS_DPE, fillOpacity: cl ? .55 : .35 });
+}
+
+/* ---------------- panneau ---------------- */
+const panneau = document.getElementById('panneau');
+document.getElementById('fermer').addEventListener('click', () => {
+  panneau.classList.add('ferme');
+  if (batSelectionne) { batSelectionne.setStyle({ color: '#7A8894', weight: 1 }); batSelectionne = null; }
+});
+
+async function selectionner(bat){
+  if (batSelectionne) batSelectionne.setStyle({ color: '#7A8894', weight: 1 });
+  batSelectionne = bat.poly;
+  bat.poly.setStyle({ color: '#22303C', weight: 2.5 });
+
+  const t = bat.el.tags || {};
+  let adresse = t['addr:housenumber'] && t['addr:street'] ? `${t['addr:housenumber']} ${t['addr:street']}` : null;
+  if (!adresse && bat.dpe.length) {
+    const a = F.adresse(bat.dpe[0]);
+    if (a) adresse = String(a).split(/\d{5}/)[0].trim();
+  }
+  document.getElementById('titre').textContent = adresse || 'Immeuble sélectionné';
+  document.getElementById('sousTitre').textContent = adresse ? 'Paris' : 'Recherche de l\u2019adresse…';
+  afficherDetail(bat);
+  panneau.classList.remove('ferme');
+
+  if (!adresse) {
+    try {
+      const c = bat.centre;
+      const rep = await fetchTimeout(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${c.lat}&lon=${c.lng}&zoom=18`,
+        { headers: { 'Accept-Language': 'fr' } }, 10000);
+      const d = await rep.json();
+      const a = d.address || {};
+      adresse = [a.house_number, a.road].filter(Boolean).join(' ') || d.display_name.split(',')[0];
+      document.getElementById('titre').textContent = adresse;
+      document.getElementById('sousTitre').textContent =
+        [a.suburb || a.city_district, a.postcode].filter(Boolean).join(' · ') || 'Paris';
+    } catch { document.getElementById('sousTitre').textContent = 'Adresse indisponible'; }
+  }
+}
+
+function afficherDetail(bat){
+  const contenu = document.getElementById('contenu');
+  const dpe = bat.dpe;
+
+  if (dpe.length) {
+    const cl = etiquetteMediane(dpe);
+    const consos = dpe.map(r => Number(F.consoM2(r))).filter(v => v > 0);
+    const consoMoy = consos.length ? Math.round(consos.reduce((a, b) => a + b, 0) / consos.length) : null;
+    const surfaces = dpe.map(r => Number(F.surface(r))).filter(v => v > 0);
+    const surfTot = surfaces.length ? Math.round(surfaces.reduce((a, b) => a + b, 0)) : null;
+    const consoAn = (consoMoy && surfTot) ? Math.round(consoMoy * surfTot) : null;
+    const coutAn = consoAn ? Math.round(consoAn * TARIF_ELEC) : null;
+
+    contenu.innerHTML = `
+      <span class="badgeSource src-reel">Données réelles ADEME · ${dpe.length} DPE</span>
+
+      <div class="grandeEtiquette">
+        <div class="cl" style="background:${COULEURS_DPE[cl] || GRIS_SANS_DPE}">${cl || '?'}</div>
+        <div class="txt"><b>Étiquette médiane de l'immeuble</b><br>
+        calculée sur les ${dpe.length} diagnostic(s) enregistré(s) depuis juillet 2021 pour des logements de ce bâtiment.</div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi" style="--k:var(--brique)"><div class="lbl">Conso moyenne</div>
+          <div class="val">${consoMoy !== null ? consoMoy.toLocaleString('fr-FR') : '–'}<small> kWh/m²/an</small></div></div>
+        <div class="kpi" style="--k:var(--eau)"><div class="lbl">Surface diagnostiquée</div>
+          <div class="val">${surfTot !== null ? surfTot.toLocaleString('fr-FR') : '–'}<small> m²</small></div></div>
+        <div class="kpi" style="--k:var(--laiton)"><div class="lbl">Énergie / an (5 usages)</div>
+          <div class="val">${consoAn !== null ? consoAn.toLocaleString('fr-FR') : '–'}<small> kWh</small></div></div>
+        <div class="kpi" style="--k:var(--encre)"><div class="lbl">Ordre de coût / an</div>
+          <div class="val">${coutAn !== null ? '≈ ' + coutAn.toLocaleString('fr-FR') : '–'}<small> €</small></div></div>
+      </div>
+
+      <div class="bloc">
+        <h3>Diagnostics enregistrés</h3>
+        ${dpe.slice(0, 12).map(r => {
+          const e = F.etiquette(r) || '?';
+          const s = F.surface(r), c = F.consoM2(r), d = F.dateDpe(r), a = F.annee(r);
+          return `<div class="ligneDpe">
+            <span class="cl" style="background:${COULEURS_DPE[e] || GRIS_SANS_DPE}">${e}</span>
+            <span><b>${s ? Math.round(s) + ' m²' : 'Logement'}</b>${c ? ' · ' + Math.round(c) + ' kWh/m²/an' : ''}
+            <span class="d">${a ? ' · constr. ' + a : ''}${d ? ' · DPE du ' + String(d).slice(0, 10).split('-').reverse().join('/') : ''}</span></span>
+          </div>`;
+        }).join('')}
+        ${dpe.length > 12 ? `<div class="note">+ ${dpe.length - 12} autre(s) diagnostic(s)</div>` : ''}
+      </div>
+
+      <p class="note">Source : base DPE de l'ADEME (open data, licence ouverte), diagnostics réalisés depuis
+      juillet 2021. Seuls les logements vendus, loués ou construits récemment ont un DPE : l'immeuble complet
+      peut compter plus de logements que de diagnostics. Coût estimé sur la base de ${TARIF_ELEC} €/kWh,
+      à titre indicatif.</p>
+    `;
+    return;
+  }
+
+  const est = estimation(bat.el);
+  contenu.innerHTML = `
+    <span class="badgeSource src-estime">Aucun DPE enregistré · estimation</span>
+    <p class="vide" style="margin-bottom:12px">Aucun diagnostic n'a été déposé à l'ADEME pour ce bâtiment depuis
+    juillet 2021 (pas de vente ni de location récente, ou bâtiment non résidentiel). Voici un ordre de grandeur
+    <b>simulé</b> à partir de sa taille :</p>
+    <div class="kpis">
+      <div class="kpi" style="--k:var(--laiton)"><div class="lbl">Niveaux</div>
+        <div class="val">${est.niveaux}</div></div>
+      <div class="kpi" style="--k:var(--eau)"><div class="lbl">Surface estimée</div>
+        <div class="val">${est.surface.toLocaleString('fr-FR')}<small> m²</small></div></div>
+      <div class="kpi" style="--k:var(--brique)"><div class="lbl">Intensité type</div>
+        <div class="val">${est.kwhM2An}<small> kWh/m²/an</small></div></div>
+      <div class="kpi" style="--k:var(--encre)"><div class="lbl">Ordre de coût / an</div>
+        <div class="val">≈ ${Math.round(est.surface * est.kwhM2An * TARIF_ELEC).toLocaleString('fr-FR')}<small> €</small></div></div>
+    </div>
+    <p class="note">Estimation générée localement (stable pour cet immeuble), basée sur la moyenne du parc
+    parisien. Elle sera remplacée par de vraies données dès qu'un DPE sera déposé.</p>
+  `;
+}
+
+function estimation(el){
+  let seed = el.id % 2147483647; if (seed <= 0) seed += 2147483646;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const t = el.tags || {};
+  const niveaux = Math.max(1, parseInt(t['building:levels']) || Math.round(3 + rnd() * 4));
+  const surface = Math.round(niveaux * (140 + rnd() * 160));
+  const kwhM2An = Math.round(150 + rnd() * 120);
+  return { niveaux, surface, kwhM2An };
+}
+</script>
+</body>
+</html>
